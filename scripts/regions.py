@@ -599,7 +599,13 @@ def save_mask(img, flpath):
     """
     # Cv's colour scheme is annoying.
     if isinstance(img, dict):
-        img = img.get("layers", None)[0] if "layers" in img else img.get("image", None)
+        composite = img.get("composite", None)
+        if composite is not None and np.any(composite):
+            img = composite
+        else:
+            img = img.get("layers", None)[0] if "layers" in img else img.get("image", None)
+    if img is None: # Nothing to save.
+        return
 
     if VARIANT != 0: # Always save without variance.
         img = img[:-VARIANT,:-VARIANT,:]
@@ -744,8 +750,8 @@ def draw_image(img, inddict = False):
     return dimg, clearer, mask
 
 def change_color(index):
-    colors = deterministic_colours(index)
-    rgb = colors[-1]
+    # -1 is the eraser (white), N is the colour of region N
+    rgb = COLWHITE if index < 0 else deterministic_colours(int(index) + 1)[-1]
     html_color = "#{:02x}{:02x}{:02x}".format(rgb[0], rgb[1], rgb[2])
     return gr.ImageEditor.update(brush = gr.Brush(colors=[html_color], color_mode='fixed'))
 
@@ -778,7 +784,7 @@ def inpaintmaskdealer(self, p, bratios, usebase, polymask):
     # Sort colour dict by key, return value for masking.
     #for _,c in sorted(REGUSE.items(), key = lambda x: x[0]):
 
-    for c, color_val in sorted(REGUSE.items()):
+    for c, color_val in sorted(REGUSE.items()) if polymask is not None else []:
         m = detect_mask(polymask, c, 1, color=color_val)
         if VARIANT != 0:
             m = m[:-VARIANT,:-VARIANT]
@@ -792,6 +798,9 @@ def inpaintmaskdealer(self, p, bratios, usebase, polymask):
             m = m.reshape([1, *m.shape]).astype(np.float16)
             t = torch.from_numpy(m).to(devices.device) 
             self.regmasks.append(t)
+    if tm is None:
+        print("Regional Prompter: the mask is empty, regions are not applied.")
+        return True
     # First mask applies to all unmasked regions.
     m = 1 - tm
     m = m.reshape([1, *m.shape]).astype(np.float16)

@@ -1,5 +1,6 @@
 import inspect
 import os.path
+import re
 from importlib import reload
 import launch
 from pprint import pprint
@@ -119,7 +120,7 @@ def ui_tab(mode, submode, eladd):
                     polymask = gr.Image(label = "Image",elem_id="polymask" + eladd,
                                 source = "upload", mirror_webcam = False, type = "numpy")#.style(height=480)
                 else:
-                    polymask = gr.ImageEditor(elem_id="polymask" + eladd, image_mode = "RGB",canvas_size = (512,512),
+                    polymask = gr.ImageEditor(elem_id="polymask" + eladd, image_mode = "RGB",canvas_size = (512,512), format = "png",
                         source = "upload", mirror_webcam = False, type = "numpy", tool = "sketch",
                         brush = gr.Brush(colors=["#804040"], color_mode='fixed'))#.style(height=480)
             else:
@@ -128,7 +129,7 @@ def ui_tab(mode, submode, eladd):
         with gr.Row():
             if IS_GRADIO_4:
                 with gr.Column():
-                    num = gr.Slider(label="Mask Paint", minimum=-1, maximum=MAXCOLREG, step=1, value=1,elem_id="RP_mask_region" + eladd)
+                    num = gr.Slider(label="Mask Paint", minimum=-1, maximum=MAXCOLREG, step=1, value=0,elem_id="RP_mask_region" + eladd)
                     canvas_width = gr.Slider(label="Inpaint+ Width", minimum=64, maximum=2048, value=512, step=8,elem_id="RP_mask_width" + eladd)
                     canvas_height = gr.Slider(label="Inpaint+ Height", minimum=64, maximum=2048, value=512, step=8,elem_id="RP_mask_height" + eladd)
                 num.change(fn=change_color,inputs = [num], outputs = [polymask])
@@ -444,14 +445,11 @@ class Script(modules.scripts.Script):
             preset = loadblob(preset)
             preset = [fmt(preset.get(k, vdef)) for (k,fmt,vdef) in PRESET_KEYS]
             preset = preset[1:] # Remove name.
+            preset[0] = {"Vertical": "Rows", "Horizontal": "Columns"}.get(preset[0], preset[0])
             preset = expand_components(preset)
             # Change nulls to original value.
             preset = [settings[i] if p is None else p for (i,p) in enumerate(preset)]
-            while  len(settings) >= len(preset):
-                    preset.append(0)
             # return [gr.update(value = pr) for pr in preset] # SBM Why update? Shouldn't regular return do the job? 
-            if preset[0] == "Vertical":preset[0] = "Rows"
-            if preset[0] == "Horizontal":preset[0] = "Columns"
             return preset
 
         maketemp.click(fn=makeimgtmp, inputs =[ratios,mmode,usecom,usebase,flipper,thei,twid,options,dummy_img,overlay],outputs = [areasimg,template])
@@ -599,7 +597,8 @@ class Script(modules.scripts.Script):
             ##### region mode
             if "Mask" in self.mode:
                 keyreplacer(self, p) #change all keys to BREAK
-                inpaintmaskdealer(self, p, bratios, usebase, polymask)
+                if inpaintmaskdealer(self, p, bratios, usebase, polymask):
+                    return unloader(self, p)
 
             elif any(x in self.mode for x in ["Ver","Hor","Ran"]):
                 matrixdealer(self, p, aratios, bratios, self.mode)
@@ -797,7 +796,7 @@ def blankdealer(self, p):
     seps = "AND" if "La" in self.calc else KEYBRK
     all_prompts=[]
     for prompt in p.all_prompts:
-        regions = prompt.split(seps)
+        regions = andsplit(prompt, seps)
         if regions[-1].strip() in ["",","]:
             prompt = prompt + " _"
         all_prompts.append(prompt)
@@ -862,7 +861,17 @@ def hrdealer(p):
     p.all_hr_prompts = p.all_prompts
     p.all_hr_negative_prompts = p.all_negative_prompts
 
+def andsplit(text, sep):
+    # "AND" is a separator only as a whole word, not inside words like "BRAND"
+    return re.split(r"\bAND\b", text) if sep == "AND" else text.split(sep)
+
 def allchanger(p, a, b):
+    if a == "AND":
+        p.prompt = b.join(andsplit(p.prompt, a))
+        p.all_prompts[:] = [b.join(andsplit(x, a)) for x in p.all_prompts]
+        p.negative_prompt = b.join(andsplit(p.negative_prompt, a))
+        p.all_negative_prompts[:] = [b.join(andsplit(x, a)) for x in p.all_negative_prompts]
+        return
     p.prompt = p.prompt.replace(a, b)
     for i in lange(p.all_prompts):
         p.all_prompts[i] = p.all_prompts[i].replace(a, b)
@@ -924,11 +933,11 @@ def tokendealer(self, p):
     
     text, _ = extra_networks.parse_prompt(p.all_prompts[0]) # SBM From update_token_counter.
     text = prompt_parser.get_learned_conditioning_prompt_schedules([text],p.steps)[0][0][1]
-    ppl = text.split(seps)
+    ppl = andsplit(text, seps)
     ppl = [p.replace(KEYBRK_R,KEYBRK) for p in ppl]
 
     ntext, _ = extra_networks.parse_prompt(p.all_negative_prompts[0]) 
-    npl = ntext.split(seps)
+    npl = andsplit(ntext, seps)
     npl = [p.replace(KEYBRK_R,KEYBRK) for p in npl]
     eqb = len(ppl) == len(npl)
     targets =[p.split(",")[-1] for p in ppl[1:]]
@@ -1127,6 +1136,9 @@ PRESET_KEYS = [
 ("lnur", fjstr, "0") ,
 ("threshold", fjstr, "0") ,
 ("polymask", fjmask, "") , # Mask has special corrections and logging.
+("lstop", fjbool, None) ,
+("lstop_hr", fjbool, None) ,
+("flipper", fjbool, None) ,
 ]
 # (json_name,blob_class)
 # Handles save + lazy load of blob data outside of presets.
@@ -1385,8 +1397,8 @@ def keycounter(self, p):
     keys = ALLALLKEYS.copy()
     if self.optbreak:
         keys.remove(KEYBRK)
-    pc = sum([p.prompt.count(text) for text in keys])
-    npc = sum([p.negative_prompt.count(text) for text in keys])
+    pc = sum([len(andsplit(p.prompt, text)) - 1 for text in keys])
+    npc = sum([len(andsplit(p.negative_prompt, text)) - 1 for text in keys])
     self.divide = [pc, npc]
 
 def resetpcache(p):
