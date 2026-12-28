@@ -9,6 +9,17 @@
 [<img src="https://img.shields.io/badge/言語-日本語-green.svg?style=plastic" height="25" />](https://github.com/hako-mikan/sd-webui-regional-prompter/blob/main/README.JP.md)
 [<img src="https://img.shields.io/badge/Support-%E2%99%A5-magenta.svg?logo=github&style=plastic" height="25" />](https://github.com/sponsors/hako-mikan)
 
+## Fixes in this fork (Neo v2)
+This is a fork of [hako-mikan/sd-webui-regional-prompter](https://github.com/hako-mikan/sd-webui-regional-prompter) with these fixes:
+
+1. **Mask colours:** the mask editor sends PNG instead of lossy WebP, so the painted colours arrive unchanged.
+2. **Save Mask:** the whole mask is saved, not only the painted layer.
+3. **Mask Paint slider:** `-1` erases and `N` is region `N` (starting at `0`). Before, `0` and `-1` raised an error and the number was off by one.
+4. **Empty mask:** a message is printed and the image is generated without regions, instead of an error.
+5. **Old presets:** presets with `Vertical` / `Horizontal` (like `Vertical-3`) now set `Rows` / `Columns`.
+6. **Presets:** "LoRA stop step", "LoRA Hires stop step" and "flip" are saved, and older presets no longer reset them to `0`.
+7. **`AND` inside words:** only the whole word `AND` is a separator, so words like `BRAND` or LoRA names are not cut.
+
 ## Updates 2026.10.25.0100 (JST)
 - support MOSS-Image on Forge Neo, in Latent and Attention mode
 - fix Regional Prompter doing nothing on A1111 and reForge since the update of 2026.09.04, which raised `No module named 'backend'` there
