@@ -9,6 +9,16 @@
 [<img src="https://img.shields.io/badge/言語-日本語-green.svg?style=plastic" height="25" />](https://github.com/hako-mikan/sd-webui-regional-prompter/blob/main/README.JP.md)
 [<img src="https://img.shields.io/badge/Support-%E2%99%A5-magenta.svg?logo=github&style=plastic" height="25" />](https://github.com/sponsors/hako-mikan)
 
+## 📦 Installation
+
+1. Open Forge Neo
+2. Go to Extensions → Install from URL
+3. Paste:
+   ```
+   https://github.com/Git-Maniac/sd-forge-regional-prompter-neo-v2
+   ```
+4. Click Install and reload the WebUI
+
 ## Fixes in this fork (Neo v2)
 This is a fork of [hako-mikan/sd-webui-regional-prompter](https://github.com/hako-mikan/sd-webui-regional-prompter) with these fixes:
 
