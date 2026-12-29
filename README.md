@@ -13,7 +13,7 @@
 
 1. Open Forge Neo
 2. Go to Extensions → Install from URL
-3. GitHub Repository URL -> Paste this:
+3. GitHub Repository URL → Paste this:
    ```
    https://github.com/Git-Maniac/sd-forge-regional-prompter-neo-v2
    ```
